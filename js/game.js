@@ -1,0 +1,168 @@
+import { CONFIG, GAME_STATES } from './config.js';
+import { Skater } from './skater.js';
+import { Renderer } from './renderer.js';
+
+export class Game {
+  constructor() {
+    this.container = document.getElementById('game-container');
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d');
+
+    this.overlay = document.getElementById('overlay');
+    this.overlayTitle = document.getElementById('overlay-title');
+    this.overlaySubtitle = document.getElementById('overlay-subtitle');
+
+    this.btnStart = document.getElementById('btn-start');
+    this.btnResume = document.getElementById('btn-resume');
+    this.btnOverlayRestart = document.getElementById('btn-overlay-restart');
+    this.btnPause = document.getElementById('btn-pause');
+    this.btnRestart = document.getElementById('btn-restart');
+
+    this.skater = new Skater();
+    this.renderer = new Renderer(this.ctx);
+
+    this.state = GAME_STATES.START;
+    this.level = CONFIG.INITIAL_LEVEL;
+    this.score = 0;
+    this.balance = CONFIG.INITIAL_BALANCE;
+    this.timer = CONFIG.INITIAL_TIMER;
+
+    this.lastTimestamp = 0;
+    this.rafId = null;
+
+    this.bindEvents();
+    this.handleResize();
+    this.syncUI();
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.handleResize());
+
+    this.btnStart.addEventListener('click', () => this.start());
+    this.btnPause.addEventListener('click', () => this.pause());
+    this.btnResume.addEventListener('click', () => this.resume());
+    this.btnRestart.addEventListener('click', () => this.restart());
+    this.btnOverlayRestart.addEventListener('click', () => this.restart());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+        if (this.state === GAME_STATES.PLAYING) {
+          this.pause();
+        } else if (this.state === GAME_STATES.PAUSED) {
+          this.resume();
+        }
+      }
+    });
+  }
+
+  handleResize() {
+    const targetRatio = CONFIG.LOGICAL_WIDTH / CONFIG.LOGICAL_HEIGHT;
+    const windowWidth = window.innerWidth;
+    const windowHeight = window.innerHeight;
+    const windowRatio = windowWidth / windowHeight;
+
+    let displayWidth;
+    let displayHeight;
+
+    if (windowRatio > targetRatio) {
+      displayHeight = windowHeight;
+      displayWidth = Math.floor(displayHeight * targetRatio);
+    } else {
+      displayWidth = windowWidth;
+      displayHeight = Math.floor(displayWidth / targetRatio);
+    }
+
+    this.container.style.width = `${displayWidth}px`;
+    this.container.style.height = `${displayHeight}px`;
+  }
+
+  startLoop() {
+    this.lastTimestamp = performance.now();
+    const loop = (timestamp) => {
+      const dt = Math.min(0.1, (timestamp - this.lastTimestamp) / 1000);
+      this.lastTimestamp = timestamp;
+
+      this.update(dt);
+      this.render();
+
+      this.rafId = requestAnimationFrame(loop);
+    };
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  update(dt) {
+    if (this.state !== GAME_STATES.PLAYING) {
+      return;
+    }
+
+    this.skater.update(dt);
+
+    if (this.timer > 0) {
+      this.timer = Math.max(0, this.timer - dt);
+    }
+  }
+
+  render() {
+    this.renderer.render(
+      {
+        state: this.state,
+        level: this.level,
+        score: this.score,
+        balance: this.balance,
+        timer: this.timer,
+      },
+      this.skater
+    );
+  }
+
+  start() {
+    this.state = GAME_STATES.PLAYING;
+    this.syncUI();
+  }
+
+  pause() {
+    if (this.state !== GAME_STATES.PLAYING) return;
+    this.state = GAME_STATES.PAUSED;
+    this.syncUI();
+  }
+
+  resume() {
+    if (this.state !== GAME_STATES.PAUSED) return;
+    this.state = GAME_STATES.PLAYING;
+    this.lastTimestamp = performance.now();
+    this.syncUI();
+  }
+
+  restart() {
+    this.level = CONFIG.INITIAL_LEVEL;
+    this.score = 0;
+    this.balance = CONFIG.INITIAL_BALANCE;
+    this.timer = CONFIG.INITIAL_TIMER;
+    this.skater.reset();
+    this.state = GAME_STATES.PLAYING;
+    this.lastTimestamp = performance.now();
+    this.syncUI();
+  }
+
+  syncUI() {
+    const isStart = this.state === GAME_STATES.START;
+    const isPlaying = this.state === GAME_STATES.PLAYING;
+    const isPaused = this.state === GAME_STATES.PAUSED;
+
+    this.overlay.hidden = isPlaying;
+    this.btnPause.hidden = !isPlaying;
+    this.btnRestart.hidden = isStart;
+
+    this.btnStart.hidden = !isStart;
+    this.btnResume.hidden = !isPaused;
+    this.btnOverlayRestart.hidden = !isPaused;
+
+    if (isStart) {
+      this.overlayTitle.textContent = CONFIG.GAME_TITLE;
+      this.overlaySubtitle.textContent = 'Phase 01 — Skatepark Ready';
+    } else if (isPaused) {
+      this.overlayTitle.textContent = 'PAUSED';
+      this.overlaySubtitle.textContent = 'Take a breather or jump back in.';
+    }
+  }
+}

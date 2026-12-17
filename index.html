@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0219 - Skateboard Trick</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas" width="1289" height="720"></canvas>
+
+    <div id="hud-controls" class="hud-controls">
+      <button id="btn-pause" class="control-btn" type="button" hidden>Pause</button>
+      <button id="btn-restart" class="control-btn" type="button" hidden>Restart</button>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="overlay-card">
+        <p class="overlay-tag">G0219</p>
+        <h1 id="overlay-title">SKATEBOARD TRICK</h1>
+        <p id="overlay-subtitle">Phase 01 — Skatepark Ready</p>
+        <div class="overlay-actions">
+          <button id="btn-start" class="primary-btn" type="button">Start Game</button>
+          <button id="btn-resume" class="primary-btn" type="button" hidden>Resume</button>
+          <button id="btn-overlay-restart" class="secondary-btn" type="button" hidden>Restart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
