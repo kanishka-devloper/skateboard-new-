@@ -15,33 +15,49 @@ export class Skater {
     this.wheelAngle = 0;
     this.tilt = 0;
     this.bobPhase = 0;
+    this.landingSquash = 0;
+    this.jumpBufferTimer = 0;
   }
 
   update(dt, input = {}) {
-    // Horizontal acceleration & deceleration
+    const wasGrounded = this.isGrounded;
+
+    // Horizontal acceleration, air control & smooth ground friction
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const controlFactor = this.isGrounded ? 1 : CONFIG.SKATER_AIR_CONTROL;
+
     if (moveDir !== 0) {
       this.facing = moveDir;
-      this.vx += moveDir * CONFIG.SKATER_ACCEL * dt;
+      this.vx += moveDir * CONFIG.SKATER_ACCEL * controlFactor * dt;
       this.vx = Math.max(-CONFIG.SKATER_MAX_SPEED, Math.min(CONFIG.SKATER_MAX_SPEED, this.vx));
-    } else {
-      const decel = CONFIG.SKATER_DECEL * dt;
+    } else if (this.isGrounded) {
+      // Smooth exponential friction + gentle linear stop
+      this.vx *= Math.pow(CONFIG.SKATER_FRICTION, dt * 60);
+      const decel = CONFIG.SKATER_DECEL * 0.35 * dt;
       if (Math.abs(this.vx) <= decel) {
         this.vx = 0;
-      } else {
-        this.vx -= Math.sign(this.vx) * decel;
       }
     }
 
-    // Jump when grounded
-    if (input.jump && this.isGrounded) {
-      this.vy = CONFIG.SKATER_JUMP_VELOCITY;
-      this.isGrounded = false;
+    // Jump buffering for responsive landings
+    if (input.jump) {
+      this.jumpBufferTimer = 0.1;
+    } else {
+      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     }
 
-    // Apply gravity
+    // Jump when grounded
+    if (this.jumpBufferTimer > 0 && this.isGrounded) {
+      this.vy = CONFIG.SKATER_JUMP_VELOCITY;
+      this.isGrounded = false;
+      this.jumpBufferTimer = 0;
+      this.landingSquash = 0;
+    }
+
+    // Apply natural gravity (with variable jump height if space is released early)
     if (!this.isGrounded) {
-      this.vy += CONFIG.GRAVITY * dt;
+      const gravityMult = this.vy < 0 && !input.jump ? CONFIG.JUMP_CUT_GRAVITY_MULT : 1;
+      this.vy += CONFIG.GRAVITY * gravityMult * dt;
     }
 
     // Integrate position
@@ -62,8 +78,16 @@ export class Skater {
     // Ground collision detection
     if (this.y >= CONFIG.GROUND_Y) {
       this.y = CONFIG.GROUND_Y;
+      if (!wasGrounded && this.vy > 120) {
+        this.landingSquash = Math.min(1, this.vy / 600);
+      }
       this.vy = 0;
       this.isGrounded = true;
+    }
+
+    // Decay landing squash smoothly
+    if (this.landingSquash > 0) {
+      this.landingSquash = Math.max(0, this.landingSquash - dt * 6);
     }
 
     // Movement animations
@@ -92,10 +116,12 @@ export class Skater {
     ctx.ellipse(baseX, CONFIG.GROUND_Y + 3, 44 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Apply board/body tilt and facing direction
+    // Apply board/body tilt, landing squash, and facing direction
+    const squashY = 1 - this.landingSquash * 0.14;
+    const squashX = 1 + this.landingSquash * 0.08;
     ctx.translate(baseX, baseY);
     ctx.rotate(this.tilt);
-    ctx.scale(this.facing, 1);
+    ctx.scale(this.facing * squashX, squashY);
 
     // Skateboard deck + grip tape
     ctx.fillStyle = '#f97316';
