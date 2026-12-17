@@ -252,6 +252,23 @@ export class Renderer {
     ctx.fillRect(655, groundY - 56, 90, 6);
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(655, groundY - 47, 90, 4);
+
+    // Park bench in background
+    this.drawBench(ctx, 275, groundY);
+  }
+
+  drawBench(ctx, x, groundY) {
+    ctx.save();
+    // Bench legs
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x, groundY - 18, 5, 18);
+    ctx.fillRect(x + 65, groundY - 18, 5, 18);
+    // Bench seat & backrest
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(x - 4, groundY - 22, 78, 5);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(x - 2, groundY - 34, 74, 4);
+    ctx.restore();
   }
 
   drawStreetLamp(ctx, x, groundY) {

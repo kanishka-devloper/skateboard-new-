@@ -26,6 +26,7 @@ export class Game {
     this.score = 0;
     this.balance = CONFIG.INITIAL_BALANCE;
     this.timer = CONFIG.INITIAL_TIMER;
+    this.input = { left: false, right: false, jump: false };
 
     this.lastTimestamp = 0;
     this.rafId = null;
@@ -51,7 +52,22 @@ export class Game {
         } else if (this.state === GAME_STATES.PAUSED) {
           this.resume();
         }
+        return;
       }
+
+      if (this.state === GAME_STATES.PLAYING && (e.code === 'Space' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+      }
+
+      this.setKeyState(e, true);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.setKeyState(e, false);
+    });
+
+    window.addEventListener('blur', () => {
+      this.resetInput();
     });
   }
 
@@ -95,7 +111,7 @@ export class Game {
       return;
     }
 
-    this.skater.update(dt);
+    this.skater.update(dt, this.input);
 
     if (this.timer > 0) {
       this.timer = Math.max(0, this.timer - dt);
@@ -120,9 +136,27 @@ export class Game {
     this.syncUI();
   }
 
+  setKeyState(e, isDown) {
+    const key = e.key.toLowerCase();
+    if (e.key === 'ArrowLeft' || key === 'a') {
+      this.input.left = isDown;
+    } else if (e.key === 'ArrowRight' || key === 'd') {
+      this.input.right = isDown;
+    } else if (e.code === 'Space' || e.key === ' ') {
+      this.input.jump = isDown;
+    }
+  }
+
+  resetInput() {
+    this.input.left = false;
+    this.input.right = false;
+    this.input.jump = false;
+  }
+
   pause() {
     if (this.state !== GAME_STATES.PLAYING) return;
     this.state = GAME_STATES.PAUSED;
+    this.resetInput();
     this.syncUI();
   }
 
@@ -139,6 +173,7 @@ export class Game {
     this.balance = CONFIG.INITIAL_BALANCE;
     this.timer = CONFIG.INITIAL_TIMER;
     this.skater.reset();
+    this.resetInput();
     this.state = GAME_STATES.PLAYING;
     this.lastTimestamp = performance.now();
     this.syncUI();
