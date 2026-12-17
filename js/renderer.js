@@ -29,6 +29,8 @@ export class Renderer {
     this.drawCitySkyline(ctx);
     this.drawConcreteGround(ctx, width, height);
     this.drawRamps(ctx);
+    this.drawRails(ctx);
+    this.drawDecorations(ctx);
     skater.draw(ctx);
     this.drawHUD(ctx, gameState);
   }
@@ -52,10 +54,35 @@ export class Renderer {
   drawCitySkyline(ctx) {
     const horizonY = CONFIG.GROUND_Y;
 
+    // Distant silhouette layer for depth
+    ctx.fillStyle = '#111b2e';
+    SKYLINE_BUILDINGS.forEach((b, idx) => {
+      const offsetX = b.x + (idx % 2 === 0 ? 35 : -25);
+      const tallH = b.h + 45;
+      ctx.fillRect(offsetX, horizonY - tallH, b.w * 0.9, tallH);
+    });
+
     SKYLINE_BUILDINGS.forEach((b, idx) => {
       const topY = horizonY - b.h;
       ctx.fillStyle = idx % 2 === 0 ? '#162033' : '#1b2840';
       ctx.fillRect(b.x, topY, b.w, b.h);
+
+      // Rooftop rim
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.fillRect(b.x, topY, b.w, 3);
+
+      // Rooftop antenna / AC unit
+      if (idx % 3 === 0) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(b.x + b.w * 0.5 - 2, topY - 24, 4, 24);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(b.x + b.w * 0.5, topY - 25, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (idx % 2 === 1) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(b.x + 14, topY - 10, 22, 10);
+      }
 
       // Subtle window grid
       ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
@@ -76,13 +103,16 @@ export class Renderer {
     // Concrete surface
     const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
     groundGrad.addColorStop(0, '#64748b');
+    groundGrad.addColorStop(0.2, '#475569');
     groundGrad.addColorStop(1, '#334155');
     ctx.fillStyle = groundGrad;
     ctx.fillRect(0, groundY, width, groundHeight);
 
-    // Top coping / curb highlight
+    // Top coping / curb highlight & shadow
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(0, groundY, width, 5);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
+    ctx.fillRect(0, groundY + 5, width, 3);
 
     // Concrete expansion joint lines
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
@@ -92,6 +122,13 @@ export class Renderer {
       ctx.moveTo(x, groundY + 5);
       ctx.lineTo(x - 35, height);
       ctx.stroke();
+    }
+
+    // Subtle concrete speckles for texture
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.08)';
+    for (let sx = 40; sx < width; sx += 65) {
+      ctx.fillRect(sx, groundY + 26 + (sx % 3) * 18, 4, 2);
+      ctx.fillRect(sx + 25, groundY + 62 + (sx % 4) * 14, 3, 2);
     }
   }
 
@@ -151,6 +188,118 @@ export class Renderer {
     ctx.stroke();
   }
 
+  drawRails(ctx) {
+    const groundY = CONFIG.GROUND_Y;
+
+    // Flat grind rail on left-center concrete
+    this.drawGrindRail(ctx, 355, groundY - 38, 515, groundY - 38, groundY);
+
+    // Flat grind rail on right-center concrete
+    this.drawGrindRail(ctx, 895, groundY - 46, 1055, groundY - 46, groundY);
+  }
+
+  drawGrindRail(ctx, x1, y1, x2, y2, groundY) {
+    ctx.save();
+
+    // Support posts
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x1 + 18, y1);
+    ctx.lineTo(x1 + 18, groundY);
+    ctx.moveTo(x2 - 18, y2);
+    ctx.lineTo(x2 - 18, groundY);
+    ctx.stroke();
+
+    // Base plates
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x1 + 8, groundY - 4, 20, 4);
+    ctx.fillRect(x2 - 28, groundY - 4, 20, 4);
+
+    // Main metallic rail bar
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Top specular highlight
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1 + 2, y1 - 1.5);
+    ctx.lineTo(x2 - 2, y2 - 1.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  drawDecorations(ctx) {
+    const groundY = CONFIG.GROUND_Y;
+
+    // Skatepark floodlights
+    this.drawStreetLamp(ctx, 210, groundY);
+    this.drawStreetLamp(ctx, 1075, groundY);
+
+    // Orange safety cones
+    this.drawCone(ctx, 535, groundY);
+    this.drawCone(ctx, 865, groundY);
+
+    // Funbox arcade stripe decal
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(655, groundY - 56, 90, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(655, groundY - 47, 90, 4);
+  }
+
+  drawStreetLamp(ctx, x, groundY) {
+    ctx.save();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x, groundY);
+    ctx.lineTo(x, groundY - 175);
+    ctx.lineTo(x + 22, groundY - 175);
+    ctx.stroke();
+
+    // Lamp head
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x + 14, groundY - 178, 18, 7);
+
+    // Warm light glow
+    const glow = ctx.createRadialGradient(x + 23, groundY - 170, 2, x + 23, groundY - 150, 45);
+    glow.addColorStop(0, 'rgba(253, 224, 71, 0.35)');
+    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x + 23, groundY - 150, 45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawCone(ctx, x, groundY) {
+    ctx.save();
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(x - 9, groundY);
+    ctx.lineTo(x - 3, groundY - 22);
+    ctx.lineTo(x + 3, groundY - 22);
+    ctx.lineTo(x + 9, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Reflective white stripe
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x - 5, groundY - 13, 10, 4);
+
+    // Base
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(x - 11, groundY - 3, 22, 3);
+    ctx.restore();
+  }
+
   drawHUD(ctx, gameState) {
     ctx.save();
 
@@ -170,31 +319,35 @@ export class Renderer {
     ctx.fillText(CONFIG.GAME_TITLE, 40, 47);
 
     // Level
-    const levelLabel = `Level ${String(gameState.level).padStart(2, '0')}`;
+    const levelLabel = `Level ${gameState.level}`;
     this.drawHudStat(ctx, 'LEVEL', levelLabel, 340, 47, '#38bdf8');
 
     // Score
-    this.drawHudStat(ctx, 'SCORE', String(gameState.score), 495, 47, '#f8fafc');
+    const scoreLabel = String(Math.max(0, Math.floor(gameState.score))).padStart(4, '0');
+    this.drawHudStat(ctx, 'SCORE', scoreLabel, 485, 47, '#f8fafc');
 
     // Balance
+    const balancePct = Math.max(0, Math.min(100, Math.round(gameState.balance)));
     ctx.fillStyle = '#94a3b8';
     ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('BALANCE', 645, 34);
+    ctx.fillText(`BALANCE  ${balancePct}%`, 620, 34);
 
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.roundRect(645, 44, 150, 12, 6);
+    ctx.roundRect(620, 44, 150, 12, 6);
     ctx.fill();
 
-    const balanceRatio = Math.max(0, Math.min(1, gameState.balance / 100));
+    const balanceRatio = balancePct / 100;
     ctx.fillStyle = balanceRatio > 0.35 ? '#22c55e' : '#ef4444';
     ctx.beginPath();
-    ctx.roundRect(645, 44, 150 * balanceRatio, 12, 6);
+    ctx.roundRect(620, 44, 150 * balanceRatio, 12, 6);
     ctx.fill();
 
-    // Timer
-    const seconds = Math.max(0, Math.ceil(gameState.timer));
-    this.drawHudStat(ctx, 'TIMER', `${seconds}s`, 855, 47, '#fde047');
+    // Timer (MM:SS)
+    const totalSeconds = Math.max(0, Math.ceil(gameState.timer));
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+    const secs = String(totalSeconds % 60).padStart(2, '0');
+    this.drawHudStat(ctx, 'TIMER', `${mins}:${secs}`, 835, 47, '#fde047');
 
     ctx.restore();
   }

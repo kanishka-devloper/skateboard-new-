@@ -23,11 +23,20 @@ export class Skater {
 
     ctx.save();
 
-    // Skateboard deck
+    // Ground shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(baseX, this.y + 3, 44, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Skateboard deck + grip tape
     ctx.fillStyle = '#f97316';
     ctx.beginPath();
     ctx.roundRect(baseX - 42, baseY - 14, 84, 8, 4);
     ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(baseX - 38, baseY - 15, 76, 2.5);
 
     // Trucks
     ctx.fillStyle = '#94a3b8';
