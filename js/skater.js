@@ -14,9 +14,21 @@ export class Skater {
     this.facing = 1;
     this.wheelAngle = 0;
     this.tilt = 0;
+    this.boardAngle = 0;
+    this.trickSpinSpeed = 0;
     this.bobPhase = 0;
     this.landingSquash = 0;
     this.jumpBufferTimer = 0;
+    this.animCrouch = 0;
+    this.animLean = 0;
+    this.animArmRaise = 0;
+    this.particles = [];
+  }
+
+  startTrick(spinSpeed = Math.PI * 4) {
+    if (!this.isGrounded) {
+      this.trickSpinSpeed = spinSpeed;
+    }
   }
 
   update(dt, input = {}) {
@@ -52,6 +64,7 @@ export class Skater {
       this.isGrounded = false;
       this.jumpBufferTimer = 0;
       this.landingSquash = 0;
+      this.spawnParticles(this.x, CONFIG.GROUND_Y, 6, '#cbd5e1');
     }
 
     // Apply natural gravity (with variable jump height if space is released early)
@@ -80,9 +93,11 @@ export class Skater {
       this.y = CONFIG.GROUND_Y;
       if (!wasGrounded && this.vy > 120) {
         this.landingSquash = Math.min(1, this.vy / 600);
+        this.spawnParticles(this.x, CONFIG.GROUND_Y, 8, '#fde047');
       }
       this.vy = 0;
       this.isGrounded = true;
+      this.trickSpinSpeed = 0;
     }
 
     // Decay landing squash smoothly
@@ -90,15 +105,68 @@ export class Skater {
       this.landingSquash = Math.max(0, this.landingSquash - dt * 6);
     }
 
-    // Movement animations
+    // Movement & trick animations
     this.wheelAngle += (this.vx * dt) / 5;
     const targetTilt = this.isGrounded
       ? (this.vx / CONFIG.SKATER_MAX_SPEED) * 0.06
       : Math.max(-0.18, Math.min(0.18, this.vy / 2500));
     this.tilt += (targetTilt - this.tilt) * Math.min(1, dt * 12);
 
+    // Smooth board trick rotation & return to 0 on landing
+    if (!this.isGrounded && this.trickSpinSpeed !== 0) {
+      this.boardAngle += this.trickSpinSpeed * dt;
+    } else {
+      // Normalize angle to [-PI, PI] and ease back to 0
+      const twoPi = Math.PI * 2;
+      this.boardAngle = ((this.boardAngle % twoPi) + twoPi) % twoPi;
+      if (this.boardAngle > Math.PI) this.boardAngle -= twoPi;
+      this.boardAngle += (0 - this.boardAngle) * Math.min(1, dt * 16);
+    }
+
+    // Smoothly interpolate body posture between riding, jumping, and landing
+    const speedRatio = Math.min(1, Math.abs(this.vx) / CONFIG.SKATER_MAX_SPEED);
+    const airTuck = !this.isGrounded ? Math.max(0, Math.min(1, -this.vy / 450)) : 0;
+    const targetCrouch = this.landingSquash * 10 + speedRatio * 3.5 + airTuck * 6;
+    const targetLean = speedRatio * 3.5;
+    const targetArmRaise = !this.isGrounded ? 14 : speedRatio * 5 + this.landingSquash * 6;
+
+    const blend = Math.min(1, dt * 14);
+    this.animCrouch += (targetCrouch - this.animCrouch) * blend;
+    this.animLean += (targetLean - this.animLean) * blend;
+    this.animArmRaise += (targetArmRaise - this.animArmRaise) * blend;
+
+    // Update particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 420 * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+
     // Subtle idle breathing/bobbing when standing still
     this.bobPhase += dt * (Math.abs(this.vx) > 10 ? 6 : 3);
+  }
+
+  spawnParticles(x, y, count, color) {
+    for (let i = 0; i < count; i++) {
+      const spread = (Math.random() - 0.5) * 140;
+      const up = -40 - Math.random() * 90;
+      const maxLife = 0.25 + Math.random() * 0.2;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 36,
+        y: y - 2,
+        vx: spread,
+        vy: up,
+        life: maxLife,
+        maxLife,
+        size: 2 + Math.random() * 2.5,
+        color,
+      });
+    }
   }
 
   draw(ctx) {
@@ -116,17 +184,30 @@ export class Skater {
     ctx.ellipse(baseX, CONFIG.GROUND_Y + 3, 44 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Jump & landing particles
+    for (const p of this.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     // Apply board/body tilt and facing direction (keep board aligned with ground)
     ctx.translate(baseX, baseY);
     ctx.rotate(this.tilt);
     ctx.scale(this.facing, 1);
 
-    // Compute natural body posture offsets for riding, jumping, and landing
-    const speedRatio = Math.min(1, Math.abs(this.vx) / CONFIG.SKATER_MAX_SPEED);
-    const airTuck = !this.isGrounded ? Math.max(0, Math.min(1, -this.vy / 450)) : 0;
-    const crouch = this.landingSquash * 10 + speedRatio * 3.5 + airTuck * 6;
-    const bodyLean = speedRatio * 3.5;
-    const armRaise = !this.isGrounded ? 14 : speedRatio * 5 + this.landingSquash * 6;
+    const crouch = this.animCrouch;
+    const bodyLean = this.animLean;
+    const armRaise = this.animArmRaise;
+
+    // Skateboard (rotates around its center during tricks)
+    ctx.save();
+    ctx.translate(0, -8);
+    ctx.rotate(this.boardAngle);
+    ctx.translate(0, 8);
 
     // Skateboard deck + grip tape
     ctx.fillStyle = '#f97316';
@@ -156,6 +237,8 @@ export class Skater {
     ctx.arc(-23 + spokeX, -2 + spokeY, 1.5, 0, Math.PI * 2);
     ctx.arc(23 + spokeX, -2 + spokeY, 1.5, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
 
     // Skater legs (feet stay planted on deck at y = -14; knees bend with crouch)
     const hipY = -40 + crouch;
