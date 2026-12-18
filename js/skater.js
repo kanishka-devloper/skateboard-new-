@@ -16,6 +16,7 @@ export class Skater {
     this.tilt = 0;
     this.boardAngle = 0;
     this.trickSpinSpeed = 0;
+    this.activeTrick = null;
     this.bobPhase = 0;
     this.landingSquash = 0;
     this.jumpBufferTimer = 0;
@@ -25,10 +26,16 @@ export class Skater {
     this.particles = [];
   }
 
-  startTrick(spinSpeed = Math.PI * 4) {
-    if (!this.isGrounded) {
-      this.trickSpinSpeed = spinSpeed;
+  startTrick(trick) {
+    if (this.isGrounded || this.activeTrick) return false;
+    this.activeTrick = trick.name;
+    this.trickSpinSpeed = trick.spinSpeed;
+    if (trick.name === 'OLLIE') {
+      this.boardAngle = -0.35;
+      this.trickSpinSpeed = 0;
     }
+    this.spawnParticles(this.x, this.y, 5, '#38bdf8');
+    return true;
   }
 
   update(dt, input = {}) {
@@ -98,6 +105,7 @@ export class Skater {
       this.vy = 0;
       this.isGrounded = true;
       this.trickSpinSpeed = 0;
+      this.activeTrick = null;
     }
 
     // Decay landing squash smoothly

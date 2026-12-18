@@ -15,6 +15,12 @@ export const CONFIG = {
   GRAVITY: 1350,
   JUMP_CUT_GRAVITY_MULT: 1.65,
   SKATER_HALF_WIDTH: 44,
+  BALANCE_RECOVERY_RATE: 10,
+  TRICKS: {
+    OLLIE: { name: 'OLLIE', points: 100, balanceCost: 6, spinSpeed: Math.PI * 1.2 },
+    KICKFLIP: { name: 'KICKFLIP', points: 250, balanceCost: 12, spinSpeed: Math.PI * 5 },
+    HEELFLIP: { name: 'HEELFLIP', points: 300, balanceCost: 14, spinSpeed: -Math.PI * 5 },
+  },
 };
 
 export const GAME_STATES = {

@@ -366,6 +366,30 @@ export class Renderer {
     const secs = String(totalSeconds % 60).padStart(2, '0');
     this.drawHudStat(ctx, 'TIMER', `${mins}:${secs}`, 835, 47, '#fde047');
 
+    // Current Trick / Controls Banner
+    if (gameState.currentTrick) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+      ctx.beginPath();
+      ctx.roundRect(20, 88, 250, 34, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = '800 15px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`TRICK: ${gameState.currentTrick}`, 34, 106);
+    } else {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(20, 88, 320, 28, 7);
+      ctx.fill();
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Tricks (in air): J / 1 Ollie  •  K / 2 Kickflip  •  L / 3 Heelflip', 32, 102);
+    }
+
     ctx.restore();
   }
 

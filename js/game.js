@@ -26,6 +26,8 @@ export class Game {
     this.score = 0;
     this.balance = CONFIG.INITIAL_BALANCE;
     this.timer = CONFIG.INITIAL_TIMER;
+    this.currentTrick = '';
+    this.trickDisplayTimer = 0;
     this.input = { left: false, right: false, jump: false };
 
     this.lastTimestamp = 0;
@@ -55,8 +57,13 @@ export class Game {
         return;
       }
 
-      if (this.state === GAME_STATES.PLAYING && (e.code === 'Space' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        e.preventDefault();
+      if (this.state === GAME_STATES.PLAYING) {
+        if (e.code === 'Space' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+        }
+        if (!e.repeat) {
+          this.handleTrickInput(e);
+        }
       }
 
       this.setKeyState(e, true);
@@ -113,6 +120,17 @@ export class Game {
 
     this.skater.update(dt, this.input);
 
+    if (this.skater.isGrounded && this.balance < 100) {
+      this.balance = Math.min(100, this.balance + CONFIG.BALANCE_RECOVERY_RATE * dt);
+    }
+
+    if (this.trickDisplayTimer > 0) {
+      this.trickDisplayTimer = Math.max(0, this.trickDisplayTimer - dt);
+      if (this.trickDisplayTimer === 0) {
+        this.currentTrick = '';
+      }
+    }
+
     if (this.timer > 0) {
       this.timer = Math.max(0, this.timer - dt);
     }
@@ -126,6 +144,7 @@ export class Game {
         score: this.score,
         balance: this.balance,
         timer: this.timer,
+        currentTrick: this.currentTrick,
       },
       this.skater
     );
@@ -134,6 +153,25 @@ export class Game {
   start() {
     this.state = GAME_STATES.PLAYING;
     this.syncUI();
+  }
+
+  handleTrickInput(e) {
+    const key = e.key.toLowerCase();
+    let trick = null;
+    if (key === 'j' || key === '1') {
+      trick = CONFIG.TRICKS.OLLIE;
+    } else if (key === 'k' || key === '2') {
+      trick = CONFIG.TRICKS.KICKFLIP;
+    } else if (key === 'l' || key === '3') {
+      trick = CONFIG.TRICKS.HEELFLIP;
+    }
+
+    if (trick && this.skater.startTrick(trick)) {
+      this.score += trick.points;
+      this.balance = Math.max(0, this.balance - trick.balanceCost);
+      this.currentTrick = `${trick.name} +${trick.points}`;
+      this.trickDisplayTimer = 1.4;
+    }
   }
 
   setKeyState(e, isDown) {
@@ -172,6 +210,8 @@ export class Game {
     this.score = 0;
     this.balance = CONFIG.INITIAL_BALANCE;
     this.timer = CONFIG.INITIAL_TIMER;
+    this.currentTrick = '';
+    this.trickDisplayTimer = 0;
     this.skater.reset();
     this.resetInput();
     this.state = GAME_STATES.PLAYING;
