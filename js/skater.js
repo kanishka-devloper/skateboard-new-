@@ -116,12 +116,17 @@ export class Skater {
     ctx.ellipse(baseX, CONFIG.GROUND_Y + 3, 44 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Apply board/body tilt, landing squash, and facing direction
-    const squashY = 1 - this.landingSquash * 0.14;
-    const squashX = 1 + this.landingSquash * 0.08;
+    // Apply board/body tilt and facing direction (keep board aligned with ground)
     ctx.translate(baseX, baseY);
     ctx.rotate(this.tilt);
-    ctx.scale(this.facing * squashX, squashY);
+    ctx.scale(this.facing, 1);
+
+    // Compute natural body posture offsets for riding, jumping, and landing
+    const speedRatio = Math.min(1, Math.abs(this.vx) / CONFIG.SKATER_MAX_SPEED);
+    const airTuck = !this.isGrounded ? Math.max(0, Math.min(1, -this.vy / 450)) : 0;
+    const crouch = this.landingSquash * 10 + speedRatio * 3.5 + airTuck * 6;
+    const bodyLean = speedRatio * 3.5;
+    const armRaise = !this.isGrounded ? 14 : speedRatio * 5 + this.landingSquash * 6;
 
     // Skateboard deck + grip tape
     ctx.fillStyle = '#f97316';
@@ -152,42 +157,51 @@ export class Skater {
     ctx.arc(23 + spokeX, -2 + spokeY, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Skater legs
+    // Skater legs (feet stay planted on deck at y = -14; knees bend with crouch)
+    const hipY = -40 + crouch;
+    const kneeY = -27 + crouch * 0.65;
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(-10, -40);
+    ctx.moveTo(-10 + bodyLean * 0.4, hipY);
+    ctx.lineTo(-14, kneeY);
     ctx.lineTo(-16, -14);
-    ctx.moveTo(10, -40);
+    ctx.moveTo(10 + bodyLean * 0.4, hipY);
+    ctx.lineTo(13, kneeY);
     ctx.lineTo(16, -14);
     ctx.stroke();
 
     // Skater torso
+    const torsoTopY = -78 + crouch;
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
-    ctx.roundRect(-14, -78, 28, 40, 8);
+    ctx.roundRect(-14 + bodyLean, torsoTopY, 28, 40, 8);
     ctx.fill();
 
-    // Skater arms
+    // Skater arms (balance & jump momentum)
+    const shoulderY = -70 + crouch;
+    const handY = -52 + crouch - armRaise;
     ctx.strokeStyle = '#f8fafc';
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(-14, -70);
-    ctx.lineTo(-30, -52);
-    ctx.moveTo(14, -70);
-    ctx.lineTo(30, -52);
+    ctx.moveTo(-14 + bodyLean, shoulderY);
+    ctx.lineTo(-30 + bodyLean * 0.5, handY);
+    ctx.moveTo(14 + bodyLean, shoulderY);
+    ctx.lineTo(30 + bodyLean * 0.5, handY);
     ctx.stroke();
 
     // Skater head + helmet
+    const headY = -92 + crouch;
     ctx.fillStyle = '#fde68a';
     ctx.beginPath();
-    ctx.arc(0, -92, 13, 0, Math.PI * 2);
+    ctx.arc(bodyLean, headY, 13, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ef4444';
     ctx.beginPath();
-    ctx.arc(0, -95, 14, Math.PI, 0);
+    ctx.arc(bodyLean, headY - 3, 14, Math.PI, 0);
     ctx.fill();
 
     ctx.restore();
